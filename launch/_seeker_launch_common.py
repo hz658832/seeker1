@@ -1,4 +1,4 @@
-# Helpers shared by the Seeker ROS2 launch files (not a launch file itself).
+# Helpers shared by the Seeker launch files (not a launch file itself).
 
 import os
 

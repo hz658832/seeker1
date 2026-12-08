@@ -12,6 +12,7 @@
 
 #include <cv_bridge/cv_bridge.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
+#include <image_transport/image_transport.hpp>
 #include <opencv2/imgproc.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
@@ -114,8 +115,15 @@ public:
     second_info_ = makeCameraInfo(second_frame_, -out_fx_ * rect_.baseline);
 
     const rclcpp::QoS qos(queue_size);
-    first_image_pub_ = create_publisher<sensor_msgs::msg::Image>("rect/first/image", qos);
-    second_image_pub_ = create_publisher<sensor_msgs::msg::Image>("rect/second/image", qos);
+    // image_transport adds <topic>/compressed etc. It does not apply remaps to
+    // those sub-topics, so pass it the already remapped (resolved) name.
+    auto image_qos = rmw_qos_profile_default;
+    image_qos.depth = queue_size;
+    const auto topics = get_node_topics_interface();
+    first_image_pub_ = image_transport::create_publisher(
+      this, topics->resolve_topic_name("rect/first/image"), image_qos);
+    second_image_pub_ = image_transport::create_publisher(
+      this, topics->resolve_topic_name("rect/second/image"), image_qos);
     first_info_pub_ = create_publisher<sensor_msgs::msg::CameraInfo>("rect/first/camera_info", qos);
     second_info_pub_ =
       create_publisher<sensor_msgs::msg::CameraInfo>("rect/second/camera_info", qos);
@@ -226,8 +234,8 @@ private:
 
       first_info_pub_->publish(std::move(first_info));
       second_info_pub_->publish(std::move(second_info));
-      first_image_pub_->publish(std::move(first_out));
-      second_image_pub_->publish(std::move(second_out));
+      first_image_pub_.publish(std::move(first_out));
+      second_image_pub_.publish(std::move(second_out));
     } catch (const cv_bridge::Exception & e) {
       RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 5000, "cv_bridge: %s", e.what());
     } catch (const cv::Exception & e) {
@@ -249,7 +257,7 @@ private:
 
   message_filters::Subscriber<Image> first_sub_, second_sub_;
   std::shared_ptr<Sync> sync_;
-  rclcpp::Publisher<Image>::SharedPtr first_image_pub_, second_image_pub_;
+  image_transport::Publisher first_image_pub_, second_image_pub_;
   rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr first_info_pub_, second_info_pub_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf_broadcaster_;
 };

@@ -7,6 +7,7 @@
 #include <stereo_msgs/msg/disparity_image.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <cv_bridge/cv_bridge.hpp>
+#include <image_transport/image_transport.hpp>
 #include "seeker.hpp"
 
 namespace seeker {
@@ -67,15 +68,22 @@ public:
 
     compressed_image_pub_ = create_publisher<sensor_msgs::msg::CompressedImage>("all/compressed", 10);
 
+    // Image topics go through image_transport, so every raw topic also gets
+    // <topic>/compressed (JPEG/PNG), <topic>/compressedDepth, ... siblings.
+    // Those are only encoded while someone subscribes to them. Names are
+    // resolved first so remaps also move the transport sub-topics.
+    auto image_qos = rmw_qos_profile_default;
+    image_qos.depth = 10;
+
     // 图像发布者
     for (size_t i = 0; i < sdev_.dev_info.rgb_camera_number && i < image_topics.size(); ++i) {
-      image_pubs_ros_.push_back(create_publisher<sensor_msgs::msg::Image>(image_topics[i], 10));
+      image_pubs_.push_back(image_transport::create_publisher(this, get_node_topics_interface()->resolve_topic_name(image_topics[i]), image_qos));
     }
 
     // 深度和视差发布者
     for (size_t i = 0; i < sdev_.dev_info.depth_camera_number && i < depth_topics.size(); ++i) {
       if (pub_disparity_img_) {
-        depth_pubs_.push_back(create_publisher<sensor_msgs::msg::Image>(depth_topics[i], 10));
+        depth_pubs_.push_back(image_transport::create_publisher(this, get_node_topics_interface()->resolve_topic_name(depth_topics[i]), image_qos));
       }
       if (pub_disparity_) {
         disparity_pubs_.push_back(create_publisher<stereo_msgs::msg::DisparityImage>(disparity_topics[i], 10));
@@ -129,7 +137,7 @@ private:
       if (static_cast<size_t>(i) < depth_pubs_.size()) {
         auto img_msg = std::make_unique<sensor_msgs::msg::Image>();
         cv_bridge::CvImage(header, "16UC1", image).toImageMsg(*img_msg);
-        depth_pubs_[i]->publish(std::move(img_msg));
+        depth_pubs_[i].publish(std::move(img_msg));
       }
 
       // 发布视差消息
@@ -195,11 +203,11 @@ private:
     std_msgs::msg::Header header;
     header.stamp = rclcpp::Time(eheader.sec, eheader.nsec);
 
-    for (int i = 0; i < cam_num && static_cast<size_t>(i) < image_pubs_ros_.size(); i++) {
+    for (int i = 0; i < cam_num && static_cast<size_t>(i) < image_pubs_.size(); i++) {
       header.frame_id = "cam" + std::to_string(i);
       auto img_msg = std::make_unique<sensor_msgs::msg::Image>();
       cv_bridge::CvImage(header, "bgr8", frame(cv::Rect(0, i * h, w, h))).toImageMsg(*img_msg);
-      image_pubs_ros_[i]->publish(std::move(img_msg));
+      image_pubs_[i].publish(std::move(img_msg));
     }
   }
 
@@ -232,11 +240,11 @@ private:
     return true;
   }
 
-  // ROS2接口
+  // ROS接口
   rclcpp::Publisher<sensor_msgs::msg::CompressedImage>::SharedPtr compressed_image_pub_;
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
-  std::vector<rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr> image_pubs_ros_;
-  std::vector<rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr> depth_pubs_;
+  std::vector<image_transport::Publisher> image_pubs_;
+  std::vector<image_transport::Publisher> depth_pubs_;
   std::vector<rclcpp::Publisher<stereo_msgs::msg::DisparityImage>::SharedPtr> disparity_pubs_;
 
   // 设备接口

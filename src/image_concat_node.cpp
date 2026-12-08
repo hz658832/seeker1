@@ -21,6 +21,7 @@
 #include <message_filters/synchronizer.h>
 
 #include <cv_bridge/cv_bridge.hpp>
+#include <image_transport/image_transport.hpp>
 #include <opencv2/imgproc.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
@@ -86,10 +87,10 @@ public:
       get_logger(), "Concat method %d, %dx%d, blend_weight %.2f", method_, width_, height_,
       blend_weight_);
 
-    pub_ = create_publisher<sensor_msgs::msg::Image>("rect/image", rclcpp::QoS(queue_size));
-
     auto sub_qos = rmw_qos_profile_default;
     sub_qos.depth = queue_size;
+    pub_ = image_transport::create_publisher(
+      this, get_node_topics_interface()->resolve_topic_name("rect/image"), sub_qos);
     const std::array<const char *, kNumCameras> topics = {
       "raw/first/image", "raw/second/image", "raw/third/image", "raw/fourth/image"};
     for (int i = 0; i < kNumCameras; ++i) {
@@ -271,7 +272,7 @@ private:
       out->data.resize(static_cast<size_t>(out->step) * height_);
       cv::Mat dst(height_, width_, CV_8UC3, out->data.data(), out->step);
       acc.convertTo(dst, CV_8UC3);
-      pub_->publish(std::move(out));
+      pub_.publish(std::move(out));
     } catch (const cv_bridge::Exception & e) {
       RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 5000, "cv_bridge: %s", e.what());
     } catch (const cv::Exception & e) {
@@ -293,7 +294,7 @@ private:
 
   std::array<message_filters::Subscriber<Image>, kNumCameras> subs_;
   std::shared_ptr<Sync> sync_;
-  rclcpp::Publisher<Image>::SharedPtr pub_;
+  image_transport::Publisher pub_;
 };
 
 }  // namespace seeker

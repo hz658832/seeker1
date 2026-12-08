@@ -210,6 +210,12 @@ Static TFs `imu -> camN` and `imu -> depthN` are published, so you can also set 
   (`seeker_container`) with intra-process communication, so the 4×1088×1280
   images are not copied between nodes. Launch files 2–5 include
   `1seeker.launch.py` and load into that container.
+* All image topics are published through `image_transport`: next to every raw
+  `.../image_raw` there is `.../image_raw/compressed` (JPEG; PNG for depth),
+  `/compressedDepth`, `/zstd` and `/theora`. They are only encoded while
+  something subscribes, so record e.g. `/fisheye/left/image_raw/compressed`
+  with `ros2 bag` to save bandwidth. `/all/compressed` is the device's own
+  MJPEG frame (all four cameras stacked), passed through without re-encoding.
 * `time_sync:=true` (default) syncs the device clock to the host;
   `time_sync:=false` keeps device timestamps.
 * The images are large. With CycloneDDS and the default Linux socket buffers

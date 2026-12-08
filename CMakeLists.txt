@@ -17,6 +17,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(stereo_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
+find_package(image_transport REQUIRED)
 find_package(message_filters REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(Eigen3 REQUIRED)
@@ -41,7 +42,7 @@ link_directories(${LIB_DIR})
 # Driver component (seeker::SeekerNode) + standalone executable seeker_node
 # ---------------------------------------------------------------------------
 add_library(seeker_driver_component SHARED
-  src/seeker_ros2.cpp
+  src/seeker_driver.cpp
 )
 target_include_directories(seeker_driver_component PRIVATE
   include
@@ -54,6 +55,7 @@ target_link_libraries(seeker_driver_component
   ${sensor_msgs_TARGETS}
   ${stereo_msgs_TARGETS}
   cv_bridge::cv_bridge
+  image_transport::image_transport
   seeker
   usb-1.0
 )
@@ -67,12 +69,12 @@ rclcpp_components_register_node(seeker_driver_component
 # disparity -> depth. They do not need the device.
 # ---------------------------------------------------------------------------
 add_library(seeker_processing_components SHARED
-  src/ros2/stereo_undistort_node.cpp
-  src/ros2/image_concat_node.cpp
-  src/ros2/disparity_to_depth_node.cpp
+  src/stereo_undistort_node.cpp
+  src/image_concat_node.cpp
+  src/disparity_to_depth_node.cpp
 )
 target_include_directories(seeker_processing_components PRIVATE
-  src/ros2
+  src
   ${OpenCV_INCLUDE_DIRS}
 )
 target_link_libraries(seeker_processing_components
@@ -83,6 +85,7 @@ target_link_libraries(seeker_processing_components
   ${stereo_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   cv_bridge::cv_bridge
+  image_transport::image_transport
   message_filters::message_filters
   tf2_ros::tf2_ros
   Eigen3::Eigen
@@ -114,7 +117,7 @@ install(FILES
 )
 
 install(DIRECTORY
-  launch/ros2
+  launch
   DESTINATION share/${PROJECT_NAME}
 )
 

@@ -4,6 +4,7 @@
 // Topics: sub disparity (stereo_msgs/DisparityImage)
 //         pub depth_image (sensor_msgs/Image, 32FC1 metres or 16UC1 millimetres)
 
+#include <image_transport/image_transport.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 #include <sensor_msgs/image_encodings.hpp>
@@ -37,7 +38,10 @@ public:
     }
     const int queue_size = declare_parameter<int>("queue_size", 10);
 
-    pub_ = create_publisher<sensor_msgs::msg::Image>("depth_image", rclcpp::QoS(queue_size));
+    auto pub_qos = rmw_qos_profile_default;
+    pub_qos.depth = queue_size;
+    pub_ = image_transport::create_publisher(
+      this, get_node_topics_interface()->resolve_topic_name("depth_image"), pub_qos);
     sub_ = create_subscription<stereo_msgs::msg::DisparityImage>(
       "disparity", rclcpp::QoS(queue_size),
       [this](stereo_msgs::msg::DisparityImage::ConstSharedPtr msg) {disparityCallback(msg);});
@@ -94,13 +98,13 @@ private:
         }
       }
     }
-    pub_->publish(std::move(out));
+    pub_.publish(std::move(out));
   }
 
   double min_depth_, max_depth_;
   bool output_mm_ = false;
   rclcpp::Subscription<stereo_msgs::msg::DisparityImage>::SharedPtr sub_;
-  rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr pub_;
+  image_transport::Publisher pub_;
 };
 
 }  // namespace seeker

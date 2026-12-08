@@ -24,6 +24,8 @@
   <exec_depend>launch_ros</exec_depend>
   <!-- 5point_cloud.launch.py: stereo_image_proc::PointCloudNode -->
   <exec_depend>stereo_image_proc</exec_depend>
+  <!-- <image topic>/compressed and /compressedDepth via image_transport -->
+  <exec_depend>image_transport_plugins</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

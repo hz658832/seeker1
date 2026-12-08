@@ -1,5 +1,5 @@
 // Kalibr camera-chain loading, camera projection and stereo rectification
-// geometry shared by the Seeker ROS2 processing components.
+// geometry shared by the Seeker processing components.
 #pragma once
 
 #include <Eigen/Dense>
