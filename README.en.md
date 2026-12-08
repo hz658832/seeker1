@@ -2,49 +2,49 @@
 
 微信号：ShiYuan_Seeker
 
-![](https://img.shields.io/badge/ROS-Noetic-brightgreen)  
+![](https://img.shields.io/badge/ROS2-Jazzy-brightgreen)  
 ![](https://img.shields.io/badge/LICENSE-MIT-green.svg)
 
-深圳市视元智能科技有限公司 Seeker Series ROS SDK
+深圳市视元智能科技有限公司 Seeker Series ROS2 SDK
 
-A development kit designed for Seeker series cameras, supporting multimodal data acquisition and processing in ROS1 Noetic environment.
+A development kit designed for Seeker series cameras, supporting multimodal data acquisition and processing in ROS2 (tested on Jazzy).
 
 ## 📦 installation guide
 
 ### Environmental requirements
 
-+ **Ubuntu 20.04**
-+ **ROS Noetic** ([Installation Tutorial](http://wiki.ros.org/noetic/Installation/Ubuntu))
-+ sudo apt install libusb-1.0-0-dev
++ **Ubuntu 24.04**
++ **ROS2 Jazzy** ([Installation Tutorial](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html))
++ sudo apt install libusb-1.0-0-dev libyaml-cpp-dev ros-$ROS_DISTRO-stereo-image-proc
 + pip3 install pyusb numpy ruamel.yaml
 
 ### Installation steps
 
 1. **Create workspace**：
 
-mkdir -p ~/catkin_ws/src
+```bash
+mkdir -p ~/ros2_ws/src
+```
 
 2. **Clone Project Warehouse**：
 
-cd ~/catkin_ws/src && git clone http://gitee.com/nochain/seeker1.git
-
-Add code for converting disparity to depth map
-
-git clone [https://github.com/skohlbr/disparity_image_proc.git](https://github.com/skohlbr/disparity_image_proc.git)
+```bash
+cd ~/ros2_ws/src && git clone http://gitee.com/nochain/seeker1.git
+```
 
 3. **Compile Project**：
 
-catkin_make -DCMAKE_BUILD_TYPE=Release
+```bash
+cd ~/ros2_ws && colcon build --packages-select seeker --cmake-args -DCMAKE_BUILD_TYPE=Release
+```
 
 4. **Set environment variables**
 
-source ~/catkin_ws/devel/setup.bash
+```bash
+source ~/ros2_ws/install/setup.bash
+```
 
-或者：echo "source ~/catkin_ws/devel/setup.bash" >> ~/.bashrc
-
-5. **Install undistortion package**
-
-dpkg -i  ~/catkin_ws/src/seeker1/deb/ros-noetic-image-undistort_0.0.0-0focal_amd64.deb
+或者：echo "source ~/ros2_ws/install/setup.bash" >> ~/.bashrc
 
 ## 🔌 Hardware connection
 
@@ -68,7 +68,7 @@ sudo udevadm control --reload && sudo udevadm trigger
 Basic data stream (fisheye image+IMU+disparity map)
 
 ```bash
-roslaunch seeker 1seeker_nodelet.launch
+ros2 launch seeker 1seeker.launch.py
 ```
 
 ## Preparation before running other routines: (reading calibration parameters)
@@ -76,33 +76,43 @@ roslaunch seeker 1seeker_nodelet.launch
 Ensure that the module can be used normally and there are no issues with USB access permissions. Execute the following command to read calibration parameters from the module and generate a configuration file:
 
 ```bash
-python3 ~/catkin_ws/src/seeker/scripts/1get_kalibr_info.py
+python3 ~/ros2_ws/src/seeker1/script/1get_kalibr_info.py
 ```
 
 + ‌**Output file path**：The generated calibration parameter file is saved by default to `/tmp/kalibr_cam_chain.yaml`
 
-### 3.3.3. Configuration file deployment
+### Configuration file deployment
 
-Copy the generated calibration file to the target configuration directory:
+Copy the generated calibration file to the target configuration directory, then rebuild (the launch files read the installed copy):
 
-```plain
-cp /tmp/kalibr_cam_chain.yaml ~/catkin_ws/src/seeker/config/seeker_omni_depth/
+```bash
+cp /tmp/kalibr_cam_chain.yaml ~/ros2_ws/src/seeker1/config/seeker_omni_depth/
 ```
+
+Alternatively pass `calib_file:=/path/to/kalibr_cam_chain.yaml` to any launch file.
 
 + ‌**Dependency Relationship**：Subsequent splicing, distortion resolution, and other processes need to be initialized with parameters based on this file.
 
 ## 📂 Launch file description
 
+| Launch | Output |
+| --- | --- |
+| `ros2 launch seeker 1seeker.launch.py` | `/fisheye/*/image_raw`, `/*/disparity`, `/imu_data_raw` |
+| `ros2 launch seeker 2concat.launch.py concat_method:=3` | `/concat_undistort_node/image` |
+| `ros2 launch seeker 3undistort.launch.py` | `/{front,right,back,left}/{left,right}/image_raw` + `camera_info` (640×480, aligned with disparity); `/{side}/{left,right}/hires/image_raw` + `camera_info` (1280×960) |
+| `ros2 launch seeker 4depth_image.launch.py` | `/{front,right,back,left}/depth/image_raw` (32FC1, metres) |
+| `ros2 launch seeker 5point_cloud.launch.py` | `/{front,right,back,left}/points2` |
+
 ### Image viewing
 
 ```bash
 #Start the basic data stream (fisheye image+disparity map+IMU)
-roslaunch seeker 1seeker_nodelet.launch  
+ros2 launch seeker 1seeker.launch.py
 ```
 
 **rqt_gui import**
 
-Rosrun rqt_gui rqt_gui, then click import in perspectives to import all gui files of ~/catkinw_s/src/seeker/gui one by one. Then perspectives selects the seeker. View the original image and disparity map.
+Run `ros2 run rqt_gui rqt_gui`, then click import in perspectives to import all gui files of ~/ros2_ws/src/seeker1/gui one by one. Then perspectives selects the seeker. View the original image and disparity map.
 
 ![img](doc/img/image0.jpg)
 
@@ -111,7 +121,7 @@ Rosrun rqt_gui rqt_gui, then click import in perspectives to import all gui file
 **Run**
 
 ```plain
-roslaunch seeker 2concat_nodelet.launch concat_method:=3
+ros2 launch seeker 2concat.launch.py concat_method:=3
 Note that the image will only appear after a few seconds of activation
 The topic is /concat_undistort_node/image
 You can use rqt_image_view to view it
@@ -127,44 +137,43 @@ A 360 degree panoramic image with simple stitching
 
 concat_method:= 1 Fusion Splicing BEV Diagram
 
-(blend_height) Fusion weight values, adjust range (from 0.7 to 0) (bev_ground_feight) The height of the ground relative to the module, for example (-1.0 meters) set to (-1.0) (bev_fx) virtual camera focal length
+(blend_weight) Fusion weight values, from 0 (average, ghosting) to 1 (hard seams) (bev_ground_height) The height of the ground relative to the module in metres, for example (-1.0 meters) set to (-1.0) (bev_fx) virtual camera focal length
 ![img](doc/img/concat_bev.jpeg)
 
 concat_method:= 2 Fusion Splicing 360 Panorama Images
 
 ![img](doc/img/concat_3602.jpeg) 
 
-(blend_weight) Fusion weight values, adjust range (from 0.7 to 0) (panoruadius) radius size
+(blend_weight) Fusion weight values (pano_radius) distance (cm) at which the cameras are fused — set it to the typical scene distance to reduce ghosting
 concat_method:= 3 Fusion Splicing 720 Panoramic View
 
 ![img](doc/img/concat_720.jpeg) 
 
-(blend_weight) Fusion weight values, adjust range (from 0.7 to 0) (panoruadius) radius size
-
-### Image distortion resolution
-
+(blend_weight) Fusion weight values (pano_radius) distance (cm) at which the cameras are fused
 
 ### Image undistortion
 
 **Run**
 
 ```bash
-roslaunch seeker 3undistort_nodelet.launch
+ros2 launch seeker 3undistort.launch.py
 ```
+
+The 640×480 rectified images are pixel-aligned with the on-device disparity. A second 1280×960 rectification with the same frames and field of view is published under `/<side>/{left,right}/hires/`; disable it with `publish_hires:=false` (size: `hires_width`, `hires_height`, `hires_fx`).
 
 **View rqt_gui**
 
-Rosrun rqt_gui rqt_gui and then perspectives select undistort. View the distorted image.
+Run `ros2 run rqt_gui rqt_gui` and then perspectives select undistort. View the undistorted image.
 
 **Effect**![img](doc/img/undistort.jpeg)
 
 ### Depth map
 
 ```plain
-roslaunch seeker 4depth_image.launch
+ros2 launch seeker 4depth_image.launch.py
 ```
 
-Then you can view the following four topics:
+Then you can view the following four topics (32FC1 metres; `depth_encoding:=16UC1` for millimetres):
 
 | /front/depth/image_raw |
 | --- |
@@ -178,20 +187,36 @@ Then you can view the following four topics:
 ### Point Cloud
 
 ```plain
-roslaunch seeker 5point_cloud.launch
+ros2 launch seeker 5point_cloud.launch.py
 ```
 
-View with rviz:
+View with rviz2:
 
-To view the topic/front/points2, adjust the Fixed Frame to/depth0
+To view the topic /front/points2, adjust the Fixed Frame to depth0
 
-To view the topic/right/points2, adjust the Fixed Frame to/depth1
+To view the topic /right/points2, adjust the Fixed Frame to depth1
 
-To view the topic/pack/points2, adjust the Fixed Frame to/depth2
+To view the topic /back/points2, adjust the Fixed Frame to depth2
 
-To view the topic/left/points2, adjust the Fixed Frame to/depth3
+To view the topic /left/points2, adjust the Fixed Frame to depth3
+
+Static TFs `imu -> camN` and `imu -> depthN` are published, so you can also set the Fixed Frame to `imu` and show all four point clouds at once.
 
 ![img](doc/img/pointcloud.jpeg)
+
+## Notes
+
+* Every node runs as a component in one `component_container_mt`
+  (`seeker_container`) with intra-process communication, so the 4×1088×1280
+  images are not copied between nodes. Launch files 2–5 include
+  `1seeker.launch.py` and load into that container.
+* `time_sync:=true` (default) syncs the device clock to the host;
+  `time_sync:=false` keeps device timestamps.
+* The images are large. With CycloneDDS and the default Linux socket buffers
+  (`net.core.rmem_max` = 1 MB) other processes (rqt, rviz2, `ros2 topic hz`)
+  may not receive them; either raise the buffers
+  (`sudo sysctl -w net.core.rmem_max=2147483647` plus a `CYCLONEDDS_URI` with a
+  larger `SocketReceiveBufferSize`) or use `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`.
 
 > _@深圳市视元智能科技有限公司_
 >
